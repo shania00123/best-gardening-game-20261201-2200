@@ -1,4 +1,4 @@
-// A tiny seeded random stream (mulberry32) so staged screenshots and daily weather are stable.
+// Seeded random stream (mulberry32) so staged screenshots and daily weather stay stable.
 
 export function createRandom(seed) {
   let state = (seed >>> 0) || 1;
@@ -11,14 +11,8 @@ export function createRandom(seed) {
   };
   return {
     next,
-    int(lo, hi) {
-      return lo + Math.floor(next() * (hi - lo + 1));
-    },
-    pick(list) {
-      return list[Math.floor(next() * list.length)];
-    },
-    chance(p) {
-      return next() < p;
-    },
+    int(lo, hi) { return lo + Math.floor(next() * (hi - lo + 1)); },
+    pick(list) { return list[Math.floor(next() * list.length)]; },
+    chance(p) { return next() < p; },
   };
 }

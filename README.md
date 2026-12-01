@@ -6,9 +6,9 @@
 
 Sunpatch Seasons is an original gardening game that runs in a desktop browser from static files, with no network request. Tend 24 beds across a 28-day year of four seasons: sow six crops that ripen on different schedules, keep thirsty beds wet, feed tired soil with compost, fill daily market orders, and sell into the season that pays double. Reach 600 coins before winter ends.
 
-- **Six crops, six clocks** — Sunbeans in 2 nights, Moonmelons in 7, each recognisable from seed to ripe fruit.
+- **Six crops, six clocks** — Sunbeans in 2 nights, Moonmelons in 7; every bed shows its crop tag and growth pips, each crop recognisable from seed to ripe fruit.
 - **Soil remembers** — moisture and fertility carry between days; dry beds stall, tired beds grow at half speed until composted.
-- **Seasons set prices** — every crop pays double in its own season, so what you plant now is a bet on the calendar.
+- **Seasons set prices** — every crop pays double in its own season, named on its inventory row, so what you plant now is a bet on the calendar.
 - **Daily orders** — a customer wants a set harvest each morning, with a coin bonus for delivering it.
 - **Weather** — rain soaks every bed overnight; the watering can holds six charges and refills at the well.
 

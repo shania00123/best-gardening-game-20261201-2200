@@ -1,4 +1,5 @@
-// Sunpatch Seasons: shared constants — canvas geometry, the crop catalogue, seasons and tools.
+// Sunpatch Seasons — shared constants: board geometry, the crop catalogue, seasons, tools.
+// Data only in this module; state lives in world.js, drawing in render.js.
 
 export const VIEW = { width: 1280, height: 720 };
 export const BEDS = { cols: 6, rows: 4, x: 36, y: 118, w: 122, h: 92, gap: 14 };
@@ -17,15 +18,15 @@ export const SEASONS = [
   { name: 'Winter', color: '#7fb2e0', sky: '#d9ecff', ground: '#8fae94' },
 ];
 
-// days: nights of growth to ripen. price: base coins. bonus: season index paying double.
-// thirsty crops grow at half speed unless the bed is well watered (moisture 2+).
+// days: nights to ripen. price: base coins. bonus: season index paying double.
+// thirsty crops grow at half speed unless their bed is well watered (moisture 2+).
 export const CROPS = {
-  sunbean:     { name: 'Sunbean',     days: 2, price: 8,  bonus: 0, thirsty: true,  leaf: '#3f9e4d', fruit: '#ffd94d', shape: 'pod' },
-  frostleaf:   { name: 'Frostleaf',   days: 3, price: 14, bonus: 3, thirsty: false, leaf: '#7fd4c1', fruit: '#dff6ff', shape: 'leaf' },
-  emberpepper: { name: 'Emberpepper', days: 4, price: 18, bonus: 2, thirsty: false, leaf: '#2e7d32', fruit: '#e8452c', shape: 'pepper' },
-  goldengrain: { name: 'Goldengrain', days: 5, price: 26, bonus: 1, thirsty: false, leaf: '#c9a227', fruit: '#f6d365', shape: 'grain' },
-  starberry:   { name: 'Starberry',   days: 6, price: 38, bonus: 0, thirsty: true,  leaf: '#4a7c59', fruit: '#8e5bd6', shape: 'berry' },
-  moonmelon:   { name: 'Moonmelon',   days: 7, price: 45, bonus: 1, thirsty: true,  leaf: '#357a4a', fruit: '#eef3d8', shape: 'melon' },
+  sunbean:     { name: 'Sunbean',     short: 'SUN', days: 2, price: 8,  bonus: 0, thirsty: true,  leaf: '#3f9e4d', fruit: '#ffd94d', shape: 'pod' },
+  frostleaf:   { name: 'Frostleaf',   short: 'FRO', days: 3, price: 14, bonus: 3, thirsty: false, leaf: '#7fd4c1', fruit: '#dff6ff', shape: 'leaf' },
+  emberpepper: { name: 'Emberpepper', short: 'PEP', days: 4, price: 18, bonus: 2, thirsty: false, leaf: '#2e7d32', fruit: '#e8452c', shape: 'pepper' },
+  goldengrain: { name: 'Goldengrain', short: 'GRA', days: 5, price: 26, bonus: 1, thirsty: false, leaf: '#c9a227', fruit: '#f6d365', shape: 'grain' },
+  starberry:   { name: 'Starberry',   short: 'BER', days: 6, price: 38, bonus: 0, thirsty: true,  leaf: '#4a7c59', fruit: '#8e5bd6', shape: 'berry' },
+  moonmelon:   { name: 'Moonmelon',   short: 'MEL', days: 7, price: 45, bonus: 1, thirsty: true,  leaf: '#357a4a', fruit: '#eef3d8', shape: 'melon' },
 };
 export const CROP_KEYS = Object.keys(CROPS);
 
@@ -50,14 +51,10 @@ export function priceOf(cropKey, day) {
 export function bedRect(index) {
   const col = index % BEDS.cols;
   const row = Math.floor(index / BEDS.cols);
-  return {
-    x: BEDS.x + col * (BEDS.w + BEDS.gap),
-    y: BEDS.y + row * (BEDS.h + BEDS.gap),
-    w: BEDS.w,
-    h: BEDS.h,
-  };
+  return { x: BEDS.x + col * (BEDS.w + BEDS.gap), y: BEDS.y + row * (BEDS.h + BEDS.gap), w: BEDS.w, h: BEDS.h };
 }
 
+// Growth stage 0 (seed) .. 4 (ripe) from fractional nights of growth.
 export function stageOf(bed) {
   if (!bed.crop) return -1;
   const crop = CROPS[bed.crop];

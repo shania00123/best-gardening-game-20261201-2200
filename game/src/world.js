@@ -1,5 +1,7 @@
-// Sunpatch Seasons: the garden state and every rule that changes it — planting, watering,
-// harvesting, compost, the overnight growth tick, weather, market orders and the season's end.
+// Sunpatch Seasons — the garden state and every rule that changes it: planting, watering,
+// harvesting, compost, the overnight growth tick, weather, market orders, the season's end.
+// Soil carries between days: moisture dries by one each night, fertility drops after a
+// harvest, and thirsty crops stall in dry beds — so tonight's watering decides tomorrow.
 
 import { ACTIONS_PER_DAY, CAN_MAX, COMPOST_COST, CROP_KEYS, CROPS, CUSTOMERS, GOAL_COINS, TOTAL_DAYS, priceOf, seasonOfDay, stageOf } from './config.js';
 import { createRandom } from './random.js';
@@ -7,9 +9,7 @@ import { createRandom } from './random.js';
 export function createWorld(seed) {
   const rng = createRandom(seed);
   const beds = [];
-  for (let i = 0; i < 24; i += 1) {
-    beds.push({ crop: null, growth: 0, moisture: 1, fertility: 2 });
-  }
+  for (let i = 0; i < 24; i += 1) beds.push({ crop: null, growth: 0, moisture: 1, fertility: 2 });
   const seeds = {};
   const harvest = {};
   for (const key of CROP_KEYS) {
@@ -17,54 +17,31 @@ export function createWorld(seed) {
     harvest[key] = 0;
   }
   const world = {
-    rng,
-    beds,
-    seeds,
-    harvest,
-    day: 1,
-    coins: 40,
-    can: CAN_MAX,
-    tool: 'plant',
-    seedSel: 'sunbean',
-    actions: ACTIONS_PER_DAY,
-    phase: 'play',
-    raining: false,
-    order: null,
-    orderDone: false,
+    rng, beds, seeds, harvest,
+    day: 1, coins: 40, can: CAN_MAX,
+    tool: 'plant', seedSel: 'sunbean',
+    actions: ACTIONS_PER_DAY, phase: 'play', raining: false,
+    order: null, orderDone: false,
     message: 'Sow seeds in a bed, water them, and sell the harvest. Reach 600 coins by day 28!',
     avatar: { x: 430, y: 300, tx: 430, ty: 300, facing: 1 },
-    floaters: [],
-    particles: [],
-    sound: null,
+    floaters: [], particles: [], sound: null,
   };
   rollWeather(world);
   rollOrder(world);
   return world;
 }
 
-export function seasonIndex(world) {
-  return seasonOfDay(world.day);
-}
+export function seasonIndex(world) { return seasonOfDay(world.day); }
 
-function rollWeather(world) {
-  world.raining = world.rng.chance(0.28);
-}
+function rollWeather(world) { world.raining = world.rng.chance(0.28); }
 
 function rollOrder(world) {
   const crop = world.rng.pick(CROP_KEYS);
-  world.order = {
-    customer: world.rng.pick(CUSTOMERS),
-    crop,
-    count: world.rng.int(2, 4),
-    got: 0,
-    bonus: 15 + world.rng.int(0, 20),
-  };
+  world.order = { customer: world.rng.pick(CUSTOMERS), crop, count: world.rng.int(2, 4), got: 0, bonus: 15 + world.rng.int(0, 20) };
   world.orderDone = false;
 }
 
-function say(world, text) {
-  world.message = text;
-}
+function say(world, text) { world.message = text; }
 
 function spendAction(world) {
   world.actions -= 1;
@@ -157,10 +134,8 @@ export function endDay(world) {
         if (crop.thirsty && bed.moisture < 2) grow *= 0.5;
       }
       bed.growth = Math.min(crop.days, bed.growth + grow);
-      bed.moisture = Math.max(0, bed.moisture - 1);
-    } else {
-      bed.moisture = Math.max(0, bed.moisture - 1);
     }
+    bed.moisture = Math.max(0, bed.moisture - 1);
     if (world.raining) bed.moisture = Math.min(3, bed.moisture + 1);
   }
   world.day += 1;

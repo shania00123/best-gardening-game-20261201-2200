@@ -1,8 +1,8 @@
 // Sunpatch Seasons hand-in program (Node standard library only, erasable TypeScript).
-// The playable game is the static site in game/ beside this file. This program copies game/ and
-// screenshots/ into the output directory and writes dossier.json there with the vendored make.fun
-// game library, exactly as the grader re-runs it. Outside the grader, MAKEFUN_OUTPUT_DIR stands
-// in for /output:  mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+// The playable game is the static site in game/ beside this file. This program copies
+// game/ and screenshots/ into the output directory and writes dossier.json there with
+// the vendored make.fun game library, exactly as the grader re-runs it. Outside the
+// grader, MAKEFUN_OUTPUT_DIR stands in for /output.
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';

@@ -1,5 +1,5 @@
-// Sunpatch Seasons: boot, the frame loop, avatar easing, particles, tiny WebAudio bleeps and
-// the staged-screenshot mode (?shot=cover|play|action|end) the screenshot tools drive.
+// Sunpatch Seasons — boot, frame loop, avatar easing, particles, tiny WebAudio bleeps,
+// and the staged-screenshot mode (?shot=cover|play|action|end) the screenshot tools drive.
 
 import { VIEW } from './config.js';
 import { createWorld } from './world.js';
@@ -31,9 +31,7 @@ function beep(kind) {
     osc.connect(gain).connect(audio.destination);
     osc.start();
     osc.stop(audio.currentTime + 0.17);
-  } catch {
-    muted = true;
-  }
+  } catch { muted = true; }
 }
 
 function stepAvatar() {
@@ -48,32 +46,21 @@ function stepAvatar() {
 function stepFloaters() {
   for (const f of world.floaters) f.life -= 0.012;
   world.floaters = world.floaters.filter((f) => f.life > 0);
-  for (const p of world.particles) {
-    p.x += p.vx;
-    p.y += p.vy;
-    p.vy += 0.12;
-    p.life -= 0.02;
-  }
+  for (const p of world.particles) { p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life -= 0.02; }
   world.particles = world.particles.filter((p) => p.life > 0);
 }
 
 function frame() {
   stepAvatar();
   stepFloaters();
-  if (world.sound) {
-    beep(world.sound);
-    world.sound = null;
-  }
+  if (world.sound) { beep(world.sound); world.sound = null; }
   drawGame(ctx, world);
   requestAnimationFrame(frame);
 }
 
 function toGameCoords(event) {
   const rect = canvas.getBoundingClientRect();
-  return {
-    x: ((event.clientX - rect.left) / rect.width) * VIEW.width,
-    y: ((event.clientY - rect.top) / rect.height) * VIEW.height,
-  };
+  return { x: ((event.clientX - rect.left) / rect.width) * VIEW.width, y: ((event.clientY - rect.top) / rect.height) * VIEW.height };
 }
 
 canvas.addEventListener('click', (event) => {
@@ -82,19 +69,10 @@ canvas.addEventListener('click', (event) => {
 });
 
 window.addEventListener('keydown', (event) => {
-  if (event.key.toLowerCase() === 'r') {
-    world = createWorld(seed);
-    return;
-  }
-  if (event.key.toLowerCase() === 'm') {
-    muted = !muted;
-    return;
-  }
+  if (event.key.toLowerCase() === 'r') { world = createWorld(seed); return; }
+  if (event.key.toLowerCase() === 'm') { muted = !muted; return; }
   handleKey(world, event.key);
 });
 
-if (shot) {
-  drawGame(ctx, world);
-} else {
-  requestAnimationFrame(frame);
-}
+if (shot) drawGame(ctx, world);
+else requestAnimationFrame(frame);

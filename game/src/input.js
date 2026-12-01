@@ -1,4 +1,4 @@
-// Sunpatch Seasons: mouse and keyboard input — bed clicks, tool buttons, the well and shortcuts.
+// Sunpatch Seasons — mouse and keyboard input: bed clicks, tool buttons, the well, shortcuts.
 
 import { BEDS, CROP_KEYS, TOOLS, bedRect } from './config.js';
 import { applyTool, endDay, refillCan } from './world.js';
@@ -12,9 +12,7 @@ function inside(x, y, rect) {
 }
 
 export function bedAt(x, y) {
-  for (let i = 0; i < BEDS.cols * BEDS.rows; i += 1) {
-    if (inside(x, y, bedRect(i))) return i;
-  }
+  for (let i = 0; i < BEDS.cols * BEDS.rows; i += 1) if (inside(x, y, bedRect(i))) return i;
   return -1;
 }
 
@@ -29,15 +27,8 @@ export function toolAt(x, y) {
 export function handleClick(world, x, y) {
   if (world.phase === 'end') return;
   const tool = toolAt(x, y);
-  if (tool) {
-    world.tool = tool;
-    world.sound = 'click';
-    return;
-  }
-  if (inside(x, y, END_DAY_BUTTON)) {
-    endDay(world);
-    return;
-  }
+  if (tool) { world.tool = tool; world.sound = 'click'; return; }
+  if (inside(x, y, END_DAY_BUTTON)) { endDay(world); return; }
   if (inside(x, y, WELL)) {
     world.avatar.tx = WELL.x - 26;
     world.avatar.ty = WELL.y + 70;
@@ -64,9 +55,8 @@ export function handleKey(world, key) {
     const step = k === 'e' ? 1 : -1;
     world.seedSel = CROP_KEYS[(i + step + CROP_KEYS.length) % CROP_KEYS.length];
     world.tool = 'plant';
-  } else if (k === ' ' || k === 'enter') {
-    endDay(world);
-  } else if (k === 'w' || k === 'arrowup') world.avatar.ty -= 26;
+  } else if (k === ' ' || k === 'enter') endDay(world);
+  else if (k === 'w' || k === 'arrowup') world.avatar.ty -= 26;
   else if (k === 's' || k === 'arrowdown') world.avatar.ty += 26;
   else if (k === 'a' || k === 'arrowleft') { world.avatar.tx -= 26; world.avatar.facing = -1; }
   else if (k === 'd' || k === 'arrowright') { world.avatar.tx += 26; world.avatar.facing = 1; }

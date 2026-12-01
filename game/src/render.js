@@ -1,7 +1,9 @@
-// Sunpatch Seasons: all drawing — sky and hills, the beds and their crops at every stage, the
-// gardener with the tool in hand, the season calendar, seed and harvest inventory, market order,
-// tool bar, weather, floating coin text and the season-end results. Flat colours and simple
-// paths only, so the staged screenshots render identically in the browser and the tools.
+// Sunpatch Seasons — all drawing: sky and hills, beds with crops at every stage, the
+// gardener with the tool in hand, the season calendar, seed and basket inventory, the
+// market order, tool bar, weather, floating coin text and the season-end results.
+// Flat colours and simple paths only, so staged screenshots render identically in the
+// browser and in the screenshot tools. Beds carry a crop tag and growth pips so the
+// schedules read at a glance; inventory rows name each crop's double-price season.
 
 import { BEDS, CAN_MAX, CROP_KEYS, CROPS, GOAL_COINS, PANEL, SEASONS, TOOLS, VIEW, bedRect, priceOf, seasonOfDay, stageOf } from './config.js';
 import { END_DAY_BUTTON, TOOL_BAR, WELL } from './input.js';
@@ -11,9 +13,7 @@ const SOIL = ['#c9a06c', '#a97c4f', '#7d5636', '#5d3f27'];
 const INK = '#24351f';
 const PAPER = '#fff8e7';
 
-function font(ctx, size, bold) {
-  ctx.font = `${bold ? 'bold ' : ''}${size}px Arial`;
-}
+function font(ctx, size, bold) { ctx.font = `${bold ? 'bold ' : ''}${size}px Arial`; }
 
 function box(ctx, x, y, w, h, fill, stroke, width) {
   ctx.beginPath();
@@ -67,29 +67,20 @@ function drawCropPlant(ctx, crop, stage, x, y) {
   leaf(ctx, x, y - h * 0.45, 18, Math.PI + 0.55, crop.leaf);
   leaf(ctx, x, y - h * 0.75, 15, -0.9, crop.leaf);
   leaf(ctx, x, y - h * 0.75, 15, Math.PI + 0.9, crop.leaf);
-  if (stage === 3) {
-    circle(ctx, x, y - h - 3, 4.5, crop.fruit);
-    return;
-  }
+  if (stage === 3) { circle(ctx, x, y - h - 3, 4.5, crop.fruit); return; }
   if (stage < 4) return;
   const top = y - h;
   if (crop.shape === 'pod') {
-    ctx.save();
-    ctx.translate(x - 7, top + 8);
-    ctx.rotate(0.5);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 4, 11, 0, 0, Math.PI * 2);
-    ctx.fillStyle = crop.fruit;
-    ctx.fill();
-    ctx.restore();
-    ctx.save();
-    ctx.translate(x + 7, top + 10);
-    ctx.rotate(-0.4);
-    ctx.beginPath();
-    ctx.ellipse(0, 0, 4, 11, 0, 0, Math.PI * 2);
-    ctx.fillStyle = crop.fruit;
-    ctx.fill();
-    ctx.restore();
+    for (const [dx, rot] of [[-7, 0.5], [7, -0.4]]) {
+      ctx.save();
+      ctx.translate(x + dx, top + 9);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4, 11, 0, 0, Math.PI * 2);
+      ctx.fillStyle = crop.fruit;
+      ctx.fill();
+      ctx.restore();
+    }
   } else if (crop.shape === 'leaf') {
     leaf(ctx, x, top, 20, -0.4, crop.fruit);
     leaf(ctx, x, top, 20, Math.PI + 0.4, crop.fruit);
@@ -147,14 +138,22 @@ function drawBed(ctx, world, index) {
   if (bed.crop) {
     const crop = CROPS[bed.crop];
     const stage = stageOf(bed);
-    drawCropPlant(ctx, crop, stage, r.x + 30, r.y + 62);
-    drawCropPlant(ctx, crop, stage, r.x + 61, r.y + 70);
-    drawCropPlant(ctx, crop, stage, r.x + 92, r.y + 62);
+    drawCropPlant(ctx, crop, stage, r.x + 30, r.y + 58);
+    drawCropPlant(ctx, crop, stage, r.x + 61, r.y + 66);
+    drawCropPlant(ctx, crop, stage, r.x + 92, r.y + 58);
     if (stage === 4) {
       font(ctx, 12, true);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#fff3b0';
       ctx.fillText('RIPE', r.x + r.w / 2, r.y + 14);
+    }
+    // Crop tag + growth pips: what is growing here and how far along it is.
+    font(ctx, 11, true);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#fff8e7';
+    ctx.fillText(crop.short, r.x + 6, r.y + r.h - 6);
+    for (let p = 0; p < crop.days; p += 1) {
+      circle(ctx, r.x + 38 + p * 10, r.y + r.h - 9, 3.2, bed.growth >= p + 1 ? '#ffe98a' : '#8a6a42');
     }
   }
   for (let i = 0; i < bed.moisture; i += 1) circle(ctx, r.x + r.w - 10 - i * 11, r.y + 10, 3.5, '#57b6e8');
@@ -298,15 +297,15 @@ function drawInventory(ctx, world, y) {
     const selected = world.tool === 'plant' && world.seedSel === key;
     if (selected) box(ctx, x - 4, rowY - 4, 164, 22, '#ffe98a');
     circle(ctx, x + 7, rowY + 6, 6, crop.fruit);
-    font(ctx, 14, selected);
+    font(ctx, 13, selected);
     ctx.textAlign = 'left';
     ctx.fillStyle = INK;
-    ctx.fillText(`${crop.name}`, x + 20, rowY + 11);
+    ctx.fillText(`${crop.name} ${crop.days}d`, x + 20, rowY + 11);
     ctx.textAlign = 'right';
     ctx.fillText(`x${world.seeds[key]}`, x + 156, rowY + 11);
     circle(ctx, x + 183, rowY + 6, 6, crop.leaf);
     ctx.textAlign = 'left';
-    ctx.fillText(`${crop.name}`, x + 196, rowY + 11);
+    ctx.fillText(`2x ${SEASONS[crop.bonus].name}`, x + 196, rowY + 11);
     ctx.textAlign = 'right';
     ctx.fillText(`x${world.harvest[key]}`, x + 330, rowY + 11);
   });
@@ -315,9 +314,7 @@ function drawInventory(ctx, world, y) {
   ctx.textAlign = 'left';
   ctx.fillStyle = INK;
   ctx.fillText('Watering can', x, y + 6);
-  for (let i = 0; i < CAN_MAX; i += 1) {
-    circle(ctx, x + 140 + i * 20, y + 1, 7, i < world.can ? '#57b6e8' : '#c8d4d8');
-  }
+  for (let i = 0; i < CAN_MAX; i += 1) circle(ctx, x + 140 + i * 20, y + 1, 7, i < world.can ? '#57b6e8' : '#c8d4d8');
   y += 22;
   font(ctx, 14, false);
   ctx.fillStyle = INK;
@@ -460,9 +457,7 @@ export function drawGame(ctx, world) {
   y = drawInventory(ctx, world, y);
   drawOrder(ctx, world, y);
   drawRain(ctx, world);
-  for (const p of world.particles) {
-    circle(ctx, p.x, p.y, 3, p.kind === 'drop' ? '#57b6e8' : '#ffd94d');
-  }
+  for (const p of world.particles) circle(ctx, p.x, p.y, 3, p.kind === 'drop' ? '#57b6e8' : '#ffd94d');
   for (const f of world.floaters) {
     const r = bedRect(f.bed);
     font(ctx, 22, true);
