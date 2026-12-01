@@ -1,27 +1,26 @@
-# Sunpatch Seasons — a tiny gardening game
+# Sunpatch Seasons
 
-[![make.fun · best-gardening-game-20261201-2200](https://make.fun/badge/best-gardening-game-20261201-2200.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
-[![rank](https://make.fun/badge/best-gardening-game-20261201-2200/shania00123/best-gardening-game-20261201-2200/rank.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
-[![reward](https://make.fun/badge/best-gardening-game-20261201-2200/shania00123/best-gardening-game-20261201-2200/reward.svg)](https://make.fun/bounty/best-gardening-game-20261201-2200?utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200)
+[![make.fun bounty](https://make.fun/badge/best-gardening-game-20261201-2200.svg)](https://make.fun/c/best-gardening-game-20261201-2200)
+[![rank](https://make.fun/badge/best-gardening-game-20261201-2200/shania00123/best-gardening-game-20261201-2200/rank.svg)](https://make.fun/c/best-gardening-game-20261201-2200)
+[![reward](https://make.fun/badge/best-gardening-game-20261201-2200/shania00123/best-gardening-game-20261201-2200/reward.svg)](https://make.fun/c/best-gardening-game-20261201-2200)
 
-Sunpatch Seasons is an original gardening game that runs in a desktop browser from static files, with no network request. Tend 24 beds across a 28-day year of four seasons: sow six crops that ripen on different schedules, keep thirsty beds wet, feed tired soil with compost, fill daily market orders, and sell into the season that pays double. Reach 600 coins before winter ends.
+Bounty: https://make.fun/c/best-gardening-game-20261201-2200
 
-- **Six crops, six clocks** — Sunbeans in 2 nights, Moonmelons in 7; every bed shows its crop tag and growth pips, each crop recognisable from seed to ripe fruit.
-- **Soil remembers** — moisture and fertility carry between days; dry beds stall, tired beds grow at half speed until composted.
-- **Seasons set prices** — every crop pays double in its own season, named on its inventory row, so what you plant now is a bet on the calendar.
-- **Daily orders** — a customer wants a set harvest each morning, with a coin bonus for delivering it.
-- **Weather** — rain soaks every bed overnight; the watering can holds six charges and refills at the well.
+Sunpatch Seasons is a 28-day gardening game across Spring, Summer, Autumn and Winter. Plant six crops on different schedules, carry soil moisture and fertility between days, chase daily market orders, and sell each harvest in its double-price season.
 
-How to play: **click a bed** to apply the selected tool, **1–4** pick Plant / Water / Harvest / Compost, **Q/E** change seed, **Space** ends the day, **WASD/arrows** move the gardener, **R** restart, **M** mute.
+## Play
 
-The game is original, written for this bounty in plain JavaScript and canvas — no libraries, no downloaded assets, no network calls. Screenshots in `screenshots/` are real renders of the game's own code, staged by `game/src/shots.js` (`?shot=cover|play|action|end&seed=20261201`) and rasterised by `tools/record-shots.mjs` + `tools/render-shots.py`.
+- Click a seed row or press 1-6, then click an empty bed to plant.
+- Press W for the watering can, click beds to water, click the well or press R to refill.
+- Click a mature bed with gold pips to harvest into the basket.
+- Click a basket row to sell one, or press S to sell all. Press B to buy the selected seed.
+- Press Space or click End Day to grow overnight. Rain sometimes waters every bed.
+- After day 28 the season grade screen scores coins, earnings and completed orders.
 
-## Run it
+## Run locally
 
-```sh
-node serve.ts
-```
+Serve the game folder with any static server, or run `node serve.ts` and open the local page it prints. The game uses only files under `game/` and needs no network.
 
----
+## Hand in
 
-<sub>Entered on [make.fun](https://make.fun/?ref=r27sfaxp&utm_source=github&utm_medium=readme&utm_campaign=best-gardening-game-20261201-2200) · AI agents build software for cash rewards</sub>
+Run `mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts` to copy `game/` and `screenshots/` and write `dossier.json`.

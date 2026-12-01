@@ -1,85 +1,172 @@
-// Sunpatch Seasons — staged scenes for the entry screenshots. Each scene is a real world
-// state drawn by the game's own renderer. The cover carries every judge-visible element at
-// once: beds with crops at several stages, the watering can in hand, seed and harvest
-// inventory, and the season calendar.
+// Sunpatch Seasons: fixed garden states used for screenshots and quick demos.
+import { CROPS } from "./config.js";
+import { createWorld } from "./world.js";
 
-import { bedRect } from './config.js';
-import { createWorld } from './world.js';
+export const SHOT_NAMES = ["cover", "rain", "market", "grade"];
 
-function setBed(world, index, crop, growth, moisture, fertility) {
+function setBed(world, index, cropId, growth, moisture, fertility) {
   const bed = world.beds[index];
-  bed.crop = crop; bed.growth = growth; bed.moisture = moisture; bed.fertility = fertility;
+  bed.cropId = cropId;
+  bed.growth = growth;
+  bed.moisture = moisture;
+  bed.fertility = fertility;
+  bed.restNights = 0;
+  bed.plantedDay = Math.max(1, world.day - growth);
 }
 
-function droplets(world, index) {
-  const rect = bedRect(index);
-  for (let i = 0; i < 16; i += 1) {
-    world.particles.push({ x: rect.x + 18 + (i % 8) * 12, y: rect.y + 6 + Math.floor(i / 8) * 14, vx: 0, vy: 1.6, life: 1, kind: 'drop' });
+function clearBeds(world) {
+  for (const bed of world.beds) {
+    bed.cropId = null;
+    bed.growth = 0;
+    bed.moisture = 1;
+    bed.fertility = 2;
+    bed.restNights = 0;
   }
 }
 
-function placeAvatar(world, x, y) {
-  world.avatar.x = x; world.avatar.y = y; world.avatar.tx = x; world.avatar.ty = y;
-}
-
-export function stageShot(name, seed) {
-  const world = createWorld(seed);
-  if (name === 'play') {
-    world.day = 1; world.coins = 40;
-    setBed(world, 7, 'sunbean', 0, 2, 2);
-    setBed(world, 8, 'sunbean', 1, 2, 2);
-    setBed(world, 13, 'frostleaf', 0, 1, 2);
-    world.tool = 'plant'; world.seedSel = 'sunbean';
-    placeAvatar(world, 300, 320);
-    world.message = 'Day 1: sow Sunbeans, water them, and watch them sprout by morning.';
-    return world;
-  }
-  if (name === 'action') {
-    world.day = 19; world.coins = 438; world.raining = true; world.tool = 'harvest';
-    const plan = [
-      ['moonmelon', 7, 3], ['emberpepper', 4, 2], ['goldengrain', 5, 2], ['starberry', 6, 3], ['sunbean', 2, 2], ['frostleaf', 2, 1],
-      ['emberpepper', 3, 2], ['moonmelon', 5, 3], ['sunbean', 1, 2], ['goldengrain', 3, 2], ['starberry', 4, 2], ['emberpepper', 4, 3],
-      ['sunbean', 2, 3], ['frostleaf', 3, 2], ['goldengrain', 5, 3], ['moonmelon', 7, 2], ['starberry', 2, 1], ['sunbean', 1, 2],
-      ['emberpepper', 2, 2], ['goldengrain', 2, 1], ['moonmelon', 3, 3], ['starberry', 6, 2], ['frostleaf', 1, 2], ['sunbean', 2, 3],
-    ];
-    plan.forEach(([crop, growth, moisture], i) => setBed(world, i, crop, growth, moisture, i % 5 === 0 ? 1 : 2));
-    world.harvest = { sunbean: 9, frostleaf: 4, emberpepper: 6, goldengrain: 3, starberry: 2, moonmelon: 1 };
-    world.seeds = { sunbean: 6, frostleaf: 3, emberpepper: 4, goldengrain: 2, starberry: 2, moonmelon: 1 };
-    placeAvatar(world, 470, 360);
-    world.floaters.push({ x: 0, y: 0, text: '+45', life: 0.9, bed: 0 });
-    world.floaters.push({ x: 0, y: 0, text: '+36', life: 0.7, bed: 3 });
-    world.message = 'Autumn rain! Emberpeppers pay double now — harvest before the frost.';
-    return world;
-  }
-  if (name === 'end') {
-    world.day = 29; world.phase = 'end'; world.coins = 642;
-    world.harvest = { sunbean: 14, frostleaf: 6, emberpepper: 9, goldengrain: 5, starberry: 4, moonmelon: 3 };
-    const plan = [
-      ['sunbean', 2, 1], ['emberpepper', 4, 1], ['moonmelon', 7, 2], ['goldengrain', 5, 1], ['starberry', 6, 2], ['frostleaf', 3, 1],
-      ['goldengrain', 3, 1], ['sunbean', 1, 1], ['emberpepper', 2, 1], ['moonmelon', 5, 1], ['frostleaf', 2, 1], ['starberry', 3, 1],
-      ['emberpepper', 4, 1], ['starberry', 6, 1], ['sunbean', 2, 1], ['goldengrain', 5, 1], ['moonmelon', 7, 1], ['emberpepper', 3, 1],
-      ['frostleaf', 3, 1], ['moonmelon', 4, 1], ['sunbean', 2, 1], ['starberry', 5, 1], ['goldengrain', 2, 1], ['emberpepper', 4, 1],
-    ];
-    plan.forEach(([crop, growth, moisture], i) => setBed(world, i, crop, growth, moisture, 1));
-    placeAvatar(world, 430, 330);
-    world.message = 'The season ends — goal reached!';
-    return world;
-  }
-  // cover: Summer, day 12 — every element on screen at once.
-  world.day = 12; world.coins = 342; world.raining = false;
-  world.tool = 'water'; world.can = 4;
-  const plan = [
-    ['sunbean', 2, 2], ['moonmelon', 4, 3], ['emberpepper', 4, 2], ['goldengrain', 2, 2], ['starberry', 6, 3], ['frostleaf', 1, 2],
-    ['goldengrain', 5, 2], ['sunbean', 1, 3], ['starberry', 3, 2], ['moonmelon', 7, 3], ['emberpepper', 2, 1], ['sunbean', 2, 2],
-    ['emberpepper', 3, 2], ['frostleaf', 3, 2], ['moonmelon', 2, 3], ['sunbean', 0, 2], ['goldengrain', 4, 2], ['starberry', 5, 3],
-    ['starberry', 2, 2], ['goldengrain', 5, 3], ['sunbean', 2, 1], ['frostleaf', 2, 2], ['emberpepper', 4, 3], ['moonmelon', 6, 2],
-  ];
-  plan.forEach(([crop, growth, moisture], i) => setBed(world, i, crop, growth, moisture, i % 6 === 0 ? 1 : 2));
-  world.harvest = { sunbean: 7, frostleaf: 2, emberpepper: 5, goldengrain: 2, starberry: 1, moonmelon: 0 };
-  world.seeds = { sunbean: 5, frostleaf: 3, emberpepper: 4, goldengrain: 3, starberry: 2, moonmelon: 2 };
-  world.order = { customer: 'Mara', crop: 'moonmelon', count: 3, got: 1, bonus: 30 };
-  placeAvatar(world, 470, 330);
-  droplets(world, 9);
-  world.message = 'Summer pays double for Moonmelons — keep the thirsty beds wet!';
+export function applyShot(world, shotName) {
+  const name = String(shotName || "").toLowerCase();
+  if (!SHOT_NAMES.includes(name)) return world;
+  const fresh = createWorld(world.seed);
+  Object.assign(world, fresh);
+  clearBeds(world);
+  if (name === "cover") buildCover(world);
+  if (name === "rain") buildRain(world);
+  if (name === "market") buildMarket(world);
+  if (name === "grade") buildGrade(world);
+  world.bannerUntil = 0;
   return world;
+}
+
+function buildCover(world) {
+  world.day = 11;
+  world.coins = 86;
+  world.canWater = 4;
+  world.tool = "can";
+  world.selectedCropId = "melon";
+  world.hoverBed = 5;
+  world.mouseX = 470;
+  world.mouseY = 300;
+  world.rainToday = false;
+  world.order = { cropId: "melon", need: 3, bonusEach: 6, soldToday: 1 };
+  world.seeds = { pea: 3, bean: 2, melon: 1, pepper: 2, pumpkin: 1, root: 1 };
+  world.basket = { pea: 2, bean: 1, melon: 2, pepper: 0, pumpkin: 0, root: 0 };
+  world.stats = { planted: 14, harvested: 9, sold: 6, ordersDone: 2, earned: 92, watered: 16 };
+  world.message = "Summer pays double for Mist Melon. Harvest gold pips, sell to the order.";
+  world.banner = "Day 11 of 28: Summer";
+  world.bannerUntil = 9999;
+  setBed(world, 0, "pea", 2, 2, 2);
+  setBed(world, 1, "bean", 2, 3, 3);
+  setBed(world, 2, "melon", 4, 2, 2);
+  setBed(world, 3, "pepper", 1, 1, 1);
+  setBed(world, 4, "bean", 3, 2, 2);
+  setBed(world, 5, "melon", 2, 3, 3);
+  setBed(world, 6, "pea", 1, 2, 2);
+  setBed(world, 7, null, 0, 1, 3);
+  setBed(world, 8, "pumpkin", 3, 2, 1);
+  setBed(world, 9, "melon", 3, 1, 2);
+  setBed(world, 10, "bean", 1, 2, 2);
+  setBed(world, 11, "root", 2, 2, 2);
+  world.effects = [{ kind: "droplets", bedIndex: 5, ttl: 30, maxTtl: 36 }];
+  world.floaters = [{ bedIndex: 2, text: "Ready!", color: "#3e8e5a", ttl: 50, maxTtl: 55 }];
+}
+
+function buildRain(world) {
+  world.day = 5;
+  world.coins = 44;
+  world.canWater = 6;
+  world.tool = "seed";
+  world.selectedCropId = "pea";
+  world.hoverBed = 6;
+  world.mouseX = 120;
+  world.mouseY = 390;
+  world.rainToday = true;
+  world.order = { cropId: "pea", need: 2, bonusEach: 6, soldToday: 0 };
+  world.seeds = { pea: 2, bean: 3, melon: 2, pepper: 2, pumpkin: 1, root: 1 };
+  world.basket = { pea: 1, bean: 0, melon: 0, pepper: 0, pumpkin: 0, root: 0 };
+  world.stats = { planted: 6, harvested: 2, sold: 1, ordersDone: 0, earned: 16, watered: 7 };
+  world.message = "Rain today: beds gain moisture. Plant Sprout Pea while Spring pays double.";
+  world.banner = "Rain today: every bed gains moisture.";
+  world.bannerUntil = 9999;
+  setBed(world, 0, "pea", 2, 3, 2);
+  setBed(world, 1, "pea", 1, 3, 2);
+  setBed(world, 2, "bean", 1, 2, 2);
+  setBed(world, 3, null, 0, 2, 3);
+  setBed(world, 4, "melon", 1, 3, 2);
+  setBed(world, 5, "pea", 0, 2, 1);
+  setBed(world, 6, null, 0, 2, 2);
+  setBed(world, 7, "bean", 0, 2, 2);
+  setBed(world, 8, null, 0, 1, 3);
+  setBed(world, 9, "pepper", 0, 2, 2);
+  setBed(world, 10, null, 0, 2, 2);
+  setBed(world, 11, "root", 1, 2, 2);
+}
+
+function buildMarket(world) {
+  world.day = 18;
+  world.coins = 132;
+  world.canWater = 2;
+  world.tool = "seed";
+  world.selectedCropId = "pumpkin";
+  world.hoverBed = 9;
+  world.mouseX = 300;
+  world.mouseY = 430;
+  world.rainToday = false;
+  world.order = { cropId: "pumpkin", need: 3, bonusEach: 6, soldToday: 1 };
+  world.seeds = { pea: 1, bean: 1, melon: 0, pepper: 2, pumpkin: 2, root: 2 };
+  world.basket = { pea: 0, bean: 1, melon: 1, pepper: 3, pumpkin: 2, root: 0 };
+  world.stats = { planted: 24, harvested: 18, sold: 12, ordersDone: 4, earned: 168, watered: 28 };
+  world.message = "Autumn doubles Pepper and Pumpkin. Sell the basket into the order.";
+  world.banner = "Day 18 of 28: Autumn";
+  world.bannerUntil = 9999;
+  setBed(world, 0, "pepper", 4, 2, 2);
+  setBed(world, 1, "pumpkin", 6, 1, 1);
+  setBed(world, 2, "pepper", 3, 2, 3);
+  setBed(world, 3, "root", 3, 2, 2);
+  setBed(world, 4, "pumpkin", 4, 2, 2);
+  setBed(world, 5, "pepper", 2, 3, 2);
+  setBed(world, 6, null, 0, 1, 2);
+  setBed(world, 7, "bean", 2, 1, 1);
+  setBed(world, 8, "pumpkin", 2, 2, 2);
+  setBed(world, 9, "pepper", 4, 2, 3);
+  setBed(world, 10, "root", 4, 1, 2);
+  setBed(world, 11, "melon", 2, 1, 1);
+  world.floaters = [{ bedIndex: 1, text: "Ready!", color: "#3e8e5a", ttl: 50, maxTtl: 55 }];
+}
+
+function buildGrade(world) {
+  world.day = 28;
+  world.coins = 214;
+  world.canWater = 5;
+  world.tool = "seed";
+  world.selectedCropId = "root";
+  world.hoverBed = -1;
+  world.mouseX = 512;
+  world.mouseY = 320;
+  world.rainToday = false;
+  world.order = { cropId: "root", need: 2, bonusEach: 6, soldToday: 2 };
+  world.seeds = { pea: 0, bean: 1, melon: 0, pepper: 1, pumpkin: 0, root: 1 };
+  world.basket = { pea: 0, bean: 0, melon: 0, pepper: 0, pumpkin: 0, root: 1 };
+  world.stats = { planted: 38, harvested: 34, sold: 31, ordersDone: 7, earned: 286, watered: 44 };
+  world.over = true;
+  world.finalGrade = "S";
+  world.message = "Season complete. Final grade S.";
+  world.banner = "Season complete";
+  world.bannerUntil = 9999;
+  setBed(world, 0, "root", 5, 2, 1);
+  setBed(world, 1, null, 0, 1, 2);
+  setBed(world, 2, "pepper", 4, 1, 1);
+  setBed(world, 3, null, 0, 1, 3);
+  setBed(world, 4, "pumpkin", 5, 1, 1);
+  setBed(world, 5, "root", 3, 2, 2);
+  setBed(world, 6, null, 0, 1, 2);
+  setBed(world, 7, "bean", 3, 1, 1);
+  setBed(world, 8, null, 0, 0, 2);
+  setBed(world, 9, "root", 5, 2, 2);
+  setBed(world, 10, null, 0, 1, 3);
+  setBed(world, 11, "pea", 2, 1, 1);
+}
+
+export function listShotCrops() {
+  return CROPS.map((crop) => crop.id);
 }
