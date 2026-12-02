@@ -1,486 +1,246 @@
-// Sunpatch Seasons: all canvas drawing for beds, plants, tools and panels.
-import { CAN_CAPACITY, CROPS, LAYOUT, PALETTE, SEASONS, TOTAL_DAYS, VIEW_H, VIEW_W, basketRowRect, bedRect, buyButtonRect, cropById, endDayButtonRect, refillButtonRect, seedRowRect, sellAllButtonRect } from "./config.js";
-import { gradeScore, isDoubledNow, isMature, priceOf, stageOf } from "./world.js";
+// render.js — everything the player sees: the beds and their plants at each
+// growth stage, the watering can, the season calendar, the seed tray, the
+// harvest basket and the market order. Plants are drawn as inline SVG so
+// every crop stays recognisable from sprout to harvest.
 
-export function drawGame(ctx, world) {
-  const season = SEASONS[Math.min(3, Math.floor((Math.min(world.day, TOTAL_DAYS) - 1) / 7))];
-  ctx.fillStyle = season.tint;
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  drawTopBar(ctx, world, season);
-  drawCalendar(ctx, world);
-  drawBeds(ctx, world);
-  drawWell(ctx, world);
-  drawOrderCard(ctx, world);
-  drawSeedPanel(ctx, world);
-  drawBasketPanel(ctx, world);
-  drawButtons(ctx, world);
-  drawMessage(ctx, world);
-  drawRain(ctx, world);
-  drawEffects(ctx, world);
-  drawFloaters(ctx, world);
-  drawCanInHand(ctx, world);
-  if (world.over) drawGradeScreen(ctx, world);
+import { CROPS, cropById, seasonOfDay, stageOf, priceToday, STAGE_NAMES } from './crops.js';
+import { isRainDay, basketValue, CAN_CAPACITY } from './garden.js';
+import { orderText, basketCoversOrder } from './market.js';
+
+const SEASON_COLORS = { Spring: '#7ec850', Summer: '#f4c542', Autumn: '#e8853d', Winter: '#7fb6d9' };
+
+// ---------- plant art ----------
+
+function leaf(cx, cy, rx, ry, rot, fill) {
+  return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${fill}" transform="rotate(${rot} ${cx} ${cy})"/>`;
 }
 
-export function drawTopBar(ctx, world, season) {
-  ctx.fillStyle = season.band;
-  ctx.fillRect(0, 0, VIEW_W, 52);
-  ctx.fillStyle = "#fffaf0";
-  ctx.font = "bold 26px sans-serif";
-  ctx.textAlign = "left";
-  ctx.textBaseline = "middle";
-  ctx.fillText("Sunpatch Seasons", 16, 27);
-  ctx.font = "bold 17px sans-serif";
-  ctx.textAlign = "right";
-  const dayText = world.over ? "Season complete" : "Day " + world.day + " / " + TOTAL_DAYS + "  " + season.name;
-  ctx.fillText(dayText + "   Coins " + world.coins + "c   Can " + world.canWater + "/" + CAN_CAPACITY, VIEW_W - 16, 27);
+function sproutArt(crop) {
+  const stem = `<path d="M60 82 L60 60" stroke="${crop.deep}" stroke-width="3.4" stroke-linecap="round"/>`;
+  const sig = {
+    pea: `<path d="M60 62 q10 -8 14 0 q3 7 -4 8" fill="none" stroke="${crop.leaf}" stroke-width="2.6" stroke-linecap="round"/>`,
+    bean: leaf(48, 56, 10, 6.5, -28, crop.leaf) + leaf(72, 56, 10, 6.5, 28, crop.leaf),
+    melon: leaf(46, 58, 13, 7, -18, crop.leaf) + leaf(74, 58, 13, 7, 18, crop.deep),
+    pepper: `<path d="M60 60 L44 48 L58 52 Z" fill="${crop.leaf}"/><path d="M60 60 L76 48 L62 52 Z" fill="${crop.deep}"/>`,
+    pumpkin: leaf(60, 54, 16, 9, 0, crop.leaf) + leaf(48, 60, 9, 5, -30, crop.deep),
+    root: `<path d="M60 82 L52 58 M60 82 L60 54 M60 82 L68 58" stroke="${crop.leaf}" stroke-width="3" stroke-linecap="round"/>`,
+  }[crop.id];
+  return stem + sig + leaf(52, 64, 7, 4, -24, crop.leaf) + leaf(68, 64, 7, 4, 24, crop.leaf);
 }
 
-export function drawCalendar(ctx, world) {
-  const box = LAYOUT.calendar;
-  roundRect(ctx, box.x, box.y, box.w, box.h, 8, PALETTE.panel, PALETTE.panelEdge);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "bold 13px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("Season calendar", box.x + 10, box.y + 16);
-  const cellW = 21;
-  const startX = box.x + 10;
-  const startY = box.y + 24;
-  for (let day = 1; day <= TOTAL_DAYS; day += 1) {
-    const seasonIdx = Math.floor((day - 1) / 7);
-    const x = startX + (day - 1) * (cellW + 1);
-    const isToday = day === world.day && !world.over;
-    const isPast = day < world.day || world.over;
-    ctx.fillStyle = isToday ? "#2b2118" : SEASONS[seasonIdx].band;
-    ctx.globalAlpha = isPast && !isToday ? 0.45 : 1;
-    ctx.fillRect(x, startY, cellW, 16);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = isToday ? "#fffaf0" : "#ffffff";
-    ctx.font = "bold 10px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(String(day), x + cellW / 2, startY + 9);
-  }
-  ctx.font = "11px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText("Spring 1-7   Summer 8-14   Autumn 15-21   Winter 22-28", box.x + 10, box.y + 49);
-}
-
-export function drawBeds(ctx, world) {
-  for (let i = 0; i < world.beds.length; i += 1) {
-    drawBed(ctx, world, i);
+function youngArt(crop) {
+  switch (crop.id) {
+    case 'pea':
+      return `<path d="M46 84 L52 34 M74 84 L68 34 M48 52 L72 52" stroke="#8a6a44" stroke-width="3" stroke-linecap="round"/>
+        <path d="M60 84 q-8 -20 2 -34 q8 -12 2 -18" fill="none" stroke="${crop.deep}" stroke-width="3"/>
+        ${leaf(50, 48, 8, 4.6, -26, crop.leaf)}${leaf(70, 42, 8, 4.6, 24, crop.leaf)}${leaf(58, 34, 7, 4, -12, crop.leaf)}`;
+    case 'bean':
+      return `<path d="M60 84 L60 30" stroke="${crop.deep}" stroke-width="3.6" stroke-linecap="round"/>
+        ${leaf(44, 44, 11, 6, -30, crop.leaf)}${leaf(76, 44, 11, 6, 30, crop.leaf)}
+        ${leaf(47, 62, 10, 5.4, -24, crop.deep)}${leaf(73, 62, 10, 5.4, 24, crop.deep)}${leaf(60, 28, 8, 5, 0, crop.leaf)}`;
+    case 'melon':
+      return `<path d="M24 82 q18 -8 36 -4 q18 4 36 -2" fill="none" stroke="${crop.deep}" stroke-width="3"/>
+        ${leaf(34, 70, 15, 8, -14, crop.leaf)}${leaf(62, 66, 16, 8.4, 4, crop.deep)}${leaf(90, 70, 14, 7.6, 16, crop.leaf)}
+        <circle cx="74" cy="78" r="5" fill="${crop.fruit}"/>`;
+    case 'pepper':
+      return `<path d="M60 84 L60 52" stroke="${crop.deep}" stroke-width="3.6" stroke-linecap="round"/>
+        ${leaf(42, 54, 12, 5.6, -34, crop.leaf)}${leaf(78, 54, 12, 5.6, 34, crop.leaf)}
+        ${leaf(48, 40, 11, 5.2, -20, crop.deep)}${leaf(72, 40, 11, 5.2, 20, crop.deep)}${leaf(60, 32, 9, 5, 0, crop.leaf)}`;
+    case 'pumpkin':
+      return `<path d="M18 84 q22 -10 42 -5 q20 5 42 -3" fill="none" stroke="${crop.deep}" stroke-width="3.2"/>
+        ${leaf(32, 68, 17, 9.4, -16, crop.leaf)}${leaf(62, 62, 18, 10, 2, crop.deep)}${leaf(92, 68, 16, 9, 16, crop.leaf)}
+        <circle cx="60" cy="80" r="4.6" fill="${crop.fruit}"/>`;
+    default: // root
+      return `<path d="M60 80 L44 40 M60 80 L54 34 M60 80 L66 34 M60 80 L76 42" stroke="${crop.leaf}" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M48 82 q4 -6 8 0 q-4 4 -8 0 M64 82 q4 -6 8 0 q-4 4 -8 0" fill="${crop.fruit}"/>`;
   }
 }
 
-export function drawBed(ctx, world, index) {
-  const bed = world.beds[index];
-  const rect = bedRect(index);
-  const hovered = world.hoverBed === index;
-  const soil = bed.moisture >= 2 ? PALETTE.soilWet : PALETTE.soilDry;
-  roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 10, soil, hovered ? "#2b2118" : PALETTE.soilEdge);
-  ctx.strokeStyle = "rgba(43,33,24,0.25)";
-  ctx.lineWidth = 2;
-  for (let line = 1; line <= 3; line += 1) {
-    const y = rect.y + 34 + line * 18;
-    ctx.beginPath();
-    ctx.moveTo(rect.x + 10, y);
-    ctx.lineTo(rect.x + rect.w - 10, y);
-    ctx.stroke();
+function matureArt(crop) {
+  switch (crop.id) {
+    case 'pea':
+      return `<path d="M42 86 L50 18 M78 86 L70 18 M44 38 L76 38 M46 58 L74 58" stroke="#8a6a44" stroke-width="3.2" stroke-linecap="round"/>
+        <path d="M60 86 q-10 -24 0 -44 q9 -18 2 -26" fill="none" stroke="${crop.deep}" stroke-width="3.2"/>
+        ${leaf(48, 44, 8, 4.4, -26, crop.leaf)}${leaf(72, 34, 8, 4.4, 24, crop.leaf)}
+        <rect x="44" y="46" width="6" height="17" rx="3" fill="${crop.fruit}" transform="rotate(-12 47 54)"/>
+        <rect x="70" y="52" width="6" height="17" rx="3" fill="${crop.fruit}" transform="rotate(10 73 60)"/>
+        <rect x="57" y="62" width="6" height="16" rx="3" fill="${crop.fruit}"/>`;
+    case 'bean':
+      return `<path d="M60 86 L60 14 M60 30 q-14 -4 -18 -14 M60 44 q14 -4 18 -14" stroke="${crop.deep}" stroke-width="3.4" fill="none" stroke-linecap="round"/>
+        ${leaf(42, 34, 11, 6, -30, crop.leaf)}${leaf(78, 34, 11, 6, 30, crop.leaf)}${leaf(60, 16, 8, 5, 0, crop.leaf)}
+        <rect x="40" y="48" width="6.4" height="26" rx="3.2" fill="${crop.fruit}" transform="rotate(-9 43 61)"/>
+        <rect x="74" y="48" width="6.4" height="26" rx="3.2" fill="${crop.fruit}" transform="rotate(9 77 61)"/>
+        <rect x="57" y="56" width="6.4" height="24" rx="3.2" fill="${crop.fruit}"/>`;
+    case 'melon':
+      return `<path d="M16 84 q22 -9 44 -4 q22 5 44 -3" fill="none" stroke="${crop.deep}" stroke-width="3.2"/>
+        ${leaf(30, 68, 15, 8.2, -14, crop.leaf)}${leaf(94, 68, 14, 7.6, 16, crop.deep)}${leaf(58, 60, 13, 7, 0, crop.leaf)}
+        <circle cx="62" cy="74" r="15" fill="${crop.fruit}"/>
+        <path d="M50 63 q12 22 24 0 M62 59 L62 89" stroke="#d9a51f" stroke-width="2.6" fill="none"/>`;
+    case 'pepper':
+      return `<path d="M60 86 L60 44" stroke="${crop.deep}" stroke-width="4" stroke-linecap="round"/>
+        ${leaf(38, 52, 13, 6, -34, crop.leaf)}${leaf(82, 52, 13, 6, 34, crop.leaf)}
+        ${leaf(46, 36, 12, 5.6, -20, crop.deep)}${leaf(74, 36, 12, 5.6, 20, crop.deep)}${leaf(60, 28, 10, 5.4, 0, crop.leaf)}
+        <path d="M44 56 q7 3 5 12 q-2 8 -6 8 q-4 0 -5 -8 q-1 -9 6 -12" fill="${crop.fruit}"/>
+        <path d="M76 56 q7 3 5 12 q-2 8 -6 8 q-4 0 -5 -8 q-1 -9 6 -12" fill="#f08c1e"/>
+        <path d="M60 62 q7 3 5 12 q-2 8 -6 8 q-4 0 -5 -8 q-1 -9 6 -12" fill="${crop.fruit}"/>`;
+    case 'pumpkin':
+      return `<path d="M14 86 q24 -10 46 -5 q22 5 46 -4" fill="none" stroke="${crop.deep}" stroke-width="3.4"/>
+        ${leaf(28, 66, 16, 9, -16, crop.leaf)}${leaf(96, 66, 15, 8.4, 16, crop.deep)}
+        <ellipse cx="62" cy="70" rx="21" ry="16" fill="${crop.fruit}"/>
+        <path d="M48 58 q-5 12 0 24 M62 54 L62 86 M76 58 q5 12 0 24" stroke="#c96a12" stroke-width="2.6" fill="none"/>
+        <path d="M62 54 q2 -7 8 -8" stroke="${crop.deep}" stroke-width="3.4" fill="none" stroke-linecap="round"/>`;
+    default: // root
+      return `<path d="M38 78 L28 38 M38 78 L36 34 M38 78 L48 40 M82 78 L72 40 M82 78 L84 34 M82 78 L92 38 M60 78 L52 30 M60 78 L68 30" stroke="${crop.leaf}" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M31 76 q7 -5 14 0 l-5 14 q-2 4 -4 0 Z" fill="${crop.fruit}"/>
+        <path d="M53 76 q7 -5 14 0 l-5 14 q-2 4 -4 0 Z" fill="#e8a34c"/>
+        <path d="M75 76 q7 -5 14 0 l-5 14 q-2 4 -4 0 Z" fill="${crop.fruit}"/>`;
   }
-  if (bed.cropId) {
-    drawPlant(ctx, bed, rect.x + rect.w / 2, rect.y + 62);
-    drawBedTag(ctx, bed, rect);
-    drawGrowthPips(ctx, bed, rect);
-  } else {
-    ctx.fillStyle = "rgba(255,250,240,0.9)";
-    ctx.font = "bold 13px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("Empty bed", rect.x + rect.w / 2, rect.y + 58);
-    ctx.font = "11px sans-serif";
-    ctx.fillText("click to plant", rect.x + rect.w / 2, rect.y + 76);
-  }
-  drawSoilMeters(ctx, bed, rect);
 }
 
-export function drawBedTag(ctx, bed, rect) {
-  const crop = cropById(bed.cropId);
+export function plantSvg(crop, stage) {
+  // Sprouts and young plants are scaled up so every stage reads at a glance.
+  if (stage === 0) return `<svg viewBox="0 0 120 92" class="plant" aria-hidden="true"><g transform="translate(-15 -21) scale(1.25)">${sproutArt(crop)}</g></svg>`;
+  if (stage === 1) return `<svg viewBox="0 0 120 92" class="plant" aria-hidden="true"><g transform="translate(-7 -10) scale(1.12)">${youngArt(crop)}</g></svg>`;
+  return `<svg viewBox="0 0 120 92" class="plant" aria-hidden="true">${matureArt(crop)}</svg>`;
+}
+
+// A small produce chip used in the seed tray and basket lists.
+export function cropChip(crop) {
+  return `<span class="chip" style="background:${crop.fruit};border-color:${crop.deep}"></span>`;
+}
+
+// ---------- watering can & rain ----------
+
+export function wateringCanSvg() {
+  return `<svg viewBox="0 0 120 96" class="can-art" aria-hidden="true">
+    <g transform="rotate(-24 60 40)">
+      <path d="M34 30 h44 l6 34 q1 8 -8 8 h-40 q-9 0 -8 -8 Z" fill="#3d8fa8"/>
+      <path d="M78 38 L104 26 l4 8 L82 50 Z" fill="#357d94"/>
+      <circle cx="106" cy="30" r="5" fill="#2b6a7d"/>
+      <path d="M34 34 q-16 6 -12 22" fill="none" stroke="#2b6a7d" stroke-width="5" stroke-linecap="round"/>
+      <path d="M40 30 q16 -14 32 0" fill="none" stroke="#2b6a7d" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g fill="#57b6dd">
+      <circle cx="98" cy="58" r="3.2"/><circle cx="106" cy="66" r="2.8"/><circle cx="90" cy="68" r="2.8"/>
+      <circle cx="100" cy="76" r="3"/><circle cx="110" cy="78" r="2.4"/><circle cx="92" cy="82" r="2.6"/>
+      <path d="M96 50 l-3 8 M104 52 l-2 8 M88 58 l-3 7" stroke="#57b6dd" stroke-width="2.4" stroke-linecap="round"/>
+    </g>
+  </svg>`;
+}
+
+export function rainSvg() {
+  let drops = '';
+  for (let i = 0; i < 42; i++) {
+    const x = (i * 53) % 760 + 8;
+    const y = (i * 37) % 300 + 6;
+    drops += `<path d="M${x} ${y} l-5 13" stroke="#8ec9e8" stroke-width="2.6" stroke-linecap="round" opacity="0.75"/>`;
+  }
+  return `<svg viewBox="0 0 780 330" class="rain-art" preserveAspectRatio="none" aria-hidden="true">${drops}</svg>`;
+}
+
+// ---------- panels ----------
+
+export function calendarHtml(state) {
+  // One row per season-week: the season name leads its seven days.
+  let rows = '';
+  for (let week = 0; week < 4; week++) {
+    const season = seasonOfDay(week * 7 + 1);
+    let cells = '';
+    for (let d = 1; d <= 7; d++) {
+      const day = week * 7 + d;
+      const cls = ['cal-day', day === state.day ? 'today' : '', day < state.day ? 'past' : ''].join(' ');
+      const rain = isRainDay(day, state.seed) ? '<i class="rain-dot"></i>' : '';
+      cells += `<span class="${cls}" style="--sc:${SEASON_COLORS[season]}" title="Day ${day}">${day}${rain}</span>`;
+    }
+    rows += `<div class="cal-row"><span class="cal-season" style="color:${SEASON_COLORS[season]}">${season}</span>${cells}</div>`;
+  }
+  return rows;
+}
+
+export function seedTrayHtml(state) {
+  return CROPS.map((crop, i) => {
+    const price = priceToday(crop, state.day);
+    const favored = seasonOfDay(state.day) === crop.season;
+    const sel = state.selectedSeed === crop.id ? ' selected' : '';
+    return `<div class="seed-row${sel}" data-seed="${crop.id}" role="button" tabindex="0" title="Select ${crop.name} (key ${i + 1})">
+      ${cropChip(crop)}
+      <span class="seed-name">${crop.name}</span>
+      <span class="seed-meta">${crop.growDays}d · sells ${price}c${favored ? ' ★' : ''}</span>
+      <span class="seed-count">×${state.seeds[crop.id]}</span>
+      <button class="buy-btn" data-buy="${crop.id}" title="Buy a seed">+${crop.seedCost}c</button>
+    </div>`;
+  }).join('');
+}
+
+export function basketHtml(state) {
+  const rows = CROPS.filter((c) => state.basket[c.id] > 0)
+    .map((c) => `<div class="basket-row">${cropChip(c)}<span>${c.name}</span><b>×${state.basket[c.id]}</b><span class="basket-val">${state.basket[c.id] * priceToday(c, state.day)}c</span></div>`)
+    .join('');
+  const total = basketValue(state);
+  return (rows || '<div class="basket-empty">Basket is empty — harvest a Ready bed.</div>') +
+    `<div class="basket-total">Basket value <b>${total}c</b></div>`;
+}
+
+export function orderHtml(state, order) {
+  const ready = basketCoversOrder(state, order);
+  const crop = cropById(order.cropId);
+  return `<div class="order-card${ready ? ' ready' : ''}${order.filled ? ' filled' : ''}">
+    <div class="order-title">Today's market order</div>
+    <div class="order-body">${cropChip(crop)} ${orderText(order)}</div>
+    <div class="order-note">${order.filled ? 'Order filled — bonus paid.' : ready ? 'Your basket covers it — sell to claim the bonus!' : `${crop.name} loves ${crop.season}: double price then.`}</div>
+  </div>`;
+}
+
+export function hudHtml(state) {
+  const pips = Array.from({ length: CAN_CAPACITY }, (_, i) => `<i class="pip${i < state.can ? ' full' : ''}"></i>`).join('');
+  const rain = isRainDay(state.day, state.seed) && !state.over;
+  return `<div class="hud-day">Day ${state.day} <span class="hud-season" style="color:${SEASON_COLORS[seasonOfDay(state.day)]}">${seasonOfDay(state.day)}</span>${rain ? ' <span class="hud-rain">Rain</span>' : ''}</div>
+    <div class="hud-coins">Coins <b>${state.coins}</b></div>
+    <div class="hud-can">Can ${pips}</div>`;
+}
+
+// ---------- beds ----------
+
+function bedHtml(state, bed, index) {
+  const crop = bed.crop ? cropById(bed.crop) : null;
   const stage = stageOf(bed);
-  const label = crop.name + " " + stage;
-  ctx.fillStyle = "#fffaf0";
-  roundRect(ctx, rect.x + 8, rect.y + 6, rect.w - 16, 20, 6, "#fffaf0", "#d8c9a3");
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "bold 11px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(label, rect.x + rect.w / 2, rect.y + 17);
+  const wet = bed.water >= 55 ? ' wet' : bed.water >= 25 ? ' moist' : ' dry';
+  const focus = state.focusBed === index ? ' focus' : '';
+  const ready = stage === 2 ? ' ready' : '';
+  const label = crop ? `${crop.name} · ${STAGE_NAMES[stage]}` : 'Empty bed';
+  const progress = crop ? `<span class="bed-progress">${Math.min(bed.growth, crop.growDays)}/${crop.growDays}</span>` : '<span class="bed-progress">resting</span>';
+  const can = state.wateringBed === index ? `<div class="can-overlay">${wateringCanSvg()}</div>` : '';
+  const pop = state.harvestBed === index && crop ? '' : '';
+  const harvested = state.harvestBed === index ? '<div class="harvest-pop">Picked!</div>' : '';
+  const soilArt = crop ? plantSvg(crop, stage) : state.harvestBed === index ? '' : '<div class="fallow">fallow</div>';
+  return `<div class="bed${wet}${focus}${ready}" data-bed="${index}" role="button" tabindex="0" aria-label="Bed ${index + 1}: ${label}">
+    <div class="soil">${soilArt}${can}${harvested}${pop}</div>
+    <div class="bed-foot">
+      <div class="bed-line"><span class="bed-name">${label}</span>${progress}</div>
+      <div class="bed-meters">
+        <span class="meter-label">Water</span><span class="meter water"><i style="width:${bed.water}%"></i></span>
+        <span class="meter-label">Soil</span><span class="meter soil-m"><i style="width:${bed.soil}%"></i></span>
+      </div>
+    </div>
+  </div>`;
 }
 
-export function drawGrowthPips(ctx, bed, rect) {
-  const crop = cropById(bed.cropId);
-  const total = crop.growDays;
-  const pipW = 14;
-  const gap = 4;
-  const totalW = total * pipW + (total - 1) * gap;
-  let x = rect.x + (rect.w - totalW) / 2;
-  const y = rect.y + rect.h - 28;
-  for (let i = 0; i < total; i += 1) {
-    const filled = i < bed.growth;
-    const mature = bed.growth >= total;
-    ctx.fillStyle = filled ? (mature ? PALETTE.coin : PALETTE.good) : "rgba(255,250,240,0.55)";
-    ctx.beginPath();
-    ctx.arc(x + pipW / 2, y + 6, 6, 0, Math.PI * 2);
-    ctx.fill();
-    x += pipW + gap;
+export function bedsHtml(state) {
+  const rain = isRainDay(state.day, state.seed) && !state.over ? `<div class="rain-layer">${rainSvg()}</div>` : '';
+  return rain + state.beds.map((bed, i) => bedHtml(state, bed, i)).join('');
+}
+
+export function renderAll(state, order, els) {
+  els.beds.innerHTML = bedsHtml(state);
+  els.calendar.innerHTML = calendarHtml(state);
+  els.seeds.innerHTML = seedTrayHtml(state);
+  els.basket.innerHTML = basketHtml(state);
+  els.order.innerHTML = orderHtml(state, order);
+  els.hud.innerHTML = hudHtml(state);
+  els.message.textContent = state.message;
+  for (const btn of els.toolButtons) {
+    btn.classList.toggle('active', btn.dataset.tool === state.tool);
   }
-  if (isMature(bed)) {
-    roundRect(ctx, rect.x + rect.w / 2 - 34, rect.y + rect.h - 18, 68, 16, 6, "#2b2118", "#2b2118");
-    ctx.fillStyle = "#fffaf0";
-    ctx.font = "bold 11px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText("HARVEST", rect.x + rect.w / 2, rect.y + rect.h - 9);
-  }
-}
-
-export function drawSoilMeters(ctx, bed, rect) {
-  ctx.font = "11px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillStyle = PALETTE.water;
-  let drops = "";
-  for (let i = 0; i < 3; i += 1) drops += i < bed.moisture ? "●" : "○";
-  ctx.fillText("Water " + drops, rect.x + 8, rect.y + rect.h - 8);
-  ctx.textAlign = "right";
-  ctx.fillStyle = "#d9f2c2";
-  let leaves = "";
-  for (let i = 0; i < 3; i += 1) leaves += i < bed.fertility ? "●" : "○";
-  ctx.fillText("Soil " + leaves, rect.x + rect.w - 8, rect.y + rect.h - 8);
-}
-
-export function drawPlant(ctx, bed, cx, cy) {
-  const crop = cropById(bed.cropId);
-  const stage = stageOf(bed);
-  ctx.strokeStyle = crop.leaf;
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy + 18);
-  ctx.lineTo(cx, cy - 8);
-  ctx.stroke();
-  if (stage === "seed") {
-    ctx.fillStyle = "#fffaf0";
-    for (const dx of [-14, 0, 14]) {
-      ctx.beginPath();
-      ctx.arc(cx + dx, cy + 14, 4, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    return;
-  }
-  drawLeaf(ctx, cx - 12, cy - 6, crop.leaf, -0.6);
-  drawLeaf(ctx, cx + 12, cy - 6, crop.leaf, 0.6);
-  if (stage === "sprout") return;
-  drawLeaf(ctx, cx - 18, cy + 4, crop.leaf, -0.9);
-  drawLeaf(ctx, cx + 18, cy + 4, crop.leaf, 0.9);
-  ctx.fillStyle = crop.leaf;
-  ctx.beginPath();
-  ctx.arc(cx, cy - 14, 10, 0, Math.PI * 2);
-  ctx.fill();
-  if (stage !== "mature") return;
-  drawFruit(ctx, crop.id, cx, cy - 2, crop.fruit);
-}
-
-export function drawLeaf(ctx, x, y, color, tilt) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(tilt);
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.ellipse(0, 0, 14, 7, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-export function drawFruit(ctx, cropId, cx, cy, color) {
-  ctx.fillStyle = color;
-  if (cropId === "melon" || cropId === "pumpkin") {
-    ctx.beginPath();
-    ctx.ellipse(cx, cy + 8, 20, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(43,33,24,0.35)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(cx - 8, cy - 4);
-    ctx.lineTo(cx - 8, cy + 20);
-    ctx.moveTo(cx + 8, cy - 4);
-    ctx.lineTo(cx + 8, cy + 20);
-    ctx.stroke();
-    return;
-  }
-  if (cropId === "pepper") {
-    ctx.beginPath();
-    ctx.ellipse(cx - 10, cy + 8, 8, 13, 0.3, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(cx + 11, cy + 8, 8, 13, -0.3, 0, Math.PI * 2);
-    ctx.fill();
-    return;
-  }
-  if (cropId === "root") {
-    ctx.beginPath();
-    ctx.moveTo(cx - 9, cy);
-    ctx.lineTo(cx + 9, cy);
-    ctx.lineTo(cx, cy + 22);
-    ctx.closePath();
-    ctx.fill();
-    return;
-  }
-  for (const dx of [-13, 0, 13]) {
-    ctx.beginPath();
-    ctx.arc(cx + dx, cy + 8, 8, 0, Math.PI * 2);
-    ctx.fill();
-  }
-}
-
-export function drawSeedPanel(ctx, world) {
-  const x = LAYOUT.sideX;
-  roundRect(ctx, x, LAYOUT.seedTop, LAYOUT.sideW, 224, 8, PALETTE.panel, PALETTE.panelEdge);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "bold 15px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("Seeds  (keys 1-6, B buys)", x + 10, LAYOUT.seedTop + 16);
-  CROPS.forEach((crop, index) => {
-    const rect = seedRowRect(index);
-    const selected = world.tool === "seed" && world.selectedCropId === crop.id;
-    roundRect(ctx, rect.x + 6, rect.y, rect.w - 12, rect.h, 6, selected ? "#eaf6df" : "#fffaf0", selected ? PALETTE.good : PALETTE.panelEdge);
-    ctx.fillStyle = crop.fruit;
-    ctx.beginPath();
-    ctx.arc(rect.x + 24, rect.y + 15, 9, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = PALETTE.ink;
-    ctx.font = "bold 13px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(crop.name + " x" + (world.seeds[crop.id] || 0), rect.x + 40, rect.y + 12);
-    ctx.font = "11px sans-serif";
-    ctx.fillStyle = PALETTE.muted;
-    const favoredName = SEASONS[crop.favored].name;
-    ctx.fillText(crop.growDays + "d grow  seed " + crop.seedCost + "c  sells 2x in " + favoredName, rect.x + 40, rect.y + 25);
-  });
-}
-
-export function drawBasketPanel(ctx, world) {
-  const x = LAYOUT.sideX;
-  roundRect(ctx, x, LAYOUT.basketTop, LAYOUT.sideW, 160, 8, PALETTE.panel, PALETTE.panelEdge);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "bold 15px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("Harvest basket  (click sells 1)", x + 10, LAYOUT.basketTop + 16);
-  CROPS.forEach((crop, index) => {
-    const rect = basketRowRect(index);
-    const count = world.basket[crop.id] || 0;
-    const price = priceOf(world, crop.id);
-    const doubled = isDoubledNow(world, crop.id);
-    ctx.fillStyle = count > 0 ? "#fffaf0" : "#f3ead8";
-    roundRect(ctx, rect.x + 6, rect.y, rect.w - 12, rect.h, 5, ctx.fillStyle, PALETTE.panelEdge);
-    ctx.fillStyle = PALETTE.ink;
-    ctx.font = "bold 12px sans-serif";
-    ctx.textAlign = "left";
-    ctx.fillText(crop.name + " x" + count, rect.x + 14, rect.y + 13);
-    ctx.textAlign = "right";
-    ctx.fillStyle = doubled ? PALETTE.good : PALETTE.muted;
-    const suffix = doubled ? " 2x now" : " 2x " + SEASONS[crop.favored].name;
-    ctx.fillText(price + "c" + suffix, rect.x + rect.w - 14, rect.y + 13);
-  });
-}
-
-export function drawWell(ctx, world) {
-  const well = LAYOUT.well;
-  roundRect(ctx, well.x, well.y, well.w, well.h, 8, PALETTE.panel, PALETTE.panelEdge);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "bold 14px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText("Well", well.x + well.w / 2, well.y + 18);
-  ctx.fillStyle = "#8a7a5f";
-  ctx.fillRect(well.x + 35, well.y + 30, 80, 34);
-  ctx.fillStyle = PALETTE.water;
-  ctx.fillRect(well.x + 41, well.y + 36, 68, 10);
-  ctx.fillStyle = PALETTE.muted;
-  ctx.font = "11px sans-serif";
-  ctx.fillText("click refills can", well.x + well.w / 2, well.y + 78);
-  ctx.fillText("Can " + world.canWater + "/" + CAN_CAPACITY, well.x + well.w / 2, well.y + 90);
-}
-
-export function drawOrderCard(ctx, world) {
-  const card = LAYOUT.orderCard;
-  const crop = cropById(world.order.cropId);
-  roundRect(ctx, card.x, card.y, card.w, card.h, 8, "#fff7d6", PALETTE.coin);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "bold 15px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("Daily market order", card.x + 12, card.y + 20);
-  ctx.font = "14px sans-serif";
-  ctx.fillText("Sell " + world.order.need + "x " + crop.name + " today: +" + world.order.bonusEach + "c bonus each.", card.x + 12, card.y + 44);
-  ctx.fillText("Sold today: " + world.order.soldToday + " / " + world.order.need + "   Basket: " + (world.basket[crop.id] || 0), card.x + 12, card.y + 66);
-  ctx.font = "11px sans-serif";
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText("Prices double in each crop favored season. Plan planting around the calendar.", card.x + 12, card.y + 84);
-}
-
-export function drawButtons(ctx, world) {
-  drawButton(ctx, endDayButtonRect(), "End Day (Space)", true);
-  drawButton(ctx, sellAllButtonRect(), "Sell All (S)", false);
-  drawButton(ctx, refillButtonRect(), "Refill Can (R)", false);
-  drawButton(ctx, buyButtonRect(), "Buy Seed (B)", false);
-}
-
-export function drawButton(ctx, rect, label, primary) {
-  roundRect(ctx, rect.x, rect.y, rect.w, rect.h, 8, primary ? PALETTE.button : PALETTE.buttonAlt, primary ? PALETTE.button : PALETTE.panelEdge);
-  ctx.fillStyle = primary ? PALETTE.buttonText : PALETTE.ink;
-  ctx.font = "bold 14px sans-serif";
-  ctx.textAlign = "center";
-  ctx.fillText(label, rect.x + rect.w / 2, rect.y + rect.h / 2 + 1);
-}
-
-export function drawMessage(ctx, world) {
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "13px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText(world.message, 16, 632);
-  if (world.tickCount < world.bannerUntil && world.banner) {
-    ctx.fillStyle = "rgba(43,33,24,0.88)";
-    roundRect(ctx, 220, 560, 420, 34, 8, "rgba(43,33,24,0.88)", "rgba(43,33,24,0.88)");
-    ctx.fillStyle = "#fffaf0";
-    ctx.font = "bold 14px sans-serif";
-    ctx.textAlign = "center";
-    ctx.fillText(world.banner, 430, 578);
-  }
-}
-
-export function drawRain(ctx, world) {
-  if (!world.rainToday) return;
-  ctx.strokeStyle = "rgba(58,167,201,0.55)";
-  ctx.lineWidth = 2;
-  for (let i = 0; i < 70; i += 1) {
-    const x = (i * 67 + world.tickCount * 3) % VIEW_W;
-    const y = (i * 41 + world.tickCount * 7) % 520;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x - 6, y + 16);
-    ctx.stroke();
-  }
-  ctx.fillStyle = PALETTE.water;
-  ctx.font = "bold 14px sans-serif";
-  ctx.textAlign = "right";
-  ctx.fillText("RAIN: beds +1 moisture", VIEW_W - 16, 70);
-}
-
-export function drawEffects(ctx, world) {
-  for (const effect of world.effects) {
-    const rect = bedRect(effect.bedIndex);
-    const progress = 1 - effect.ttl / effect.maxTtl;
-    if (effect.kind === "droplets") {
-      ctx.fillStyle = PALETTE.water;
-      for (let i = 0; i < 9; i += 1) {
-        const x = rect.x + 24 + i * 13;
-        const y = rect.y + 28 + progress * 52 + (i % 3) * 5;
-        ctx.beginPath();
-        ctx.arc(x, y, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    if (effect.kind === "sparkle") {
-      ctx.fillStyle = PALETTE.coin;
-      for (let i = 0; i < 8; i += 1) {
-        const angle = (i / 8) * Math.PI * 2 + progress;
-        const x = rect.x + rect.w / 2 + Math.cos(angle) * (18 + progress * 22);
-        const y = rect.y + 58 + Math.sin(angle) * (12 + progress * 16);
-        ctx.beginPath();
-        ctx.arc(x, y, 4, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-  }
-}
-
-export function drawFloaters(ctx, world) {
-  ctx.font = "bold 14px sans-serif";
-  ctx.textAlign = "center";
-  for (const floater of world.floaters) {
-    const rect = bedRect(floater.bedIndex);
-    const rise = (1 - floater.ttl / floater.maxTtl) * 24;
-    ctx.fillStyle = floater.color;
-    ctx.fillText(floater.text, rect.x + rect.w / 2, rect.y + 52 - rise);
-  }
-}
-
-export function drawCanInHand(ctx, world) {
-  if (world.tool !== "can" || world.over) return;
-  const x = world.mouseX;
-  const y = world.mouseY;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(-0.35);
-  ctx.fillStyle = "#5b8fa8";
-  roundRect(ctx, -22, -12, 44, 34, 6, "#5b8fa8", "#2d4a22");
-  ctx.fillStyle = "#3aa7c9";
-  ctx.fillRect(-16, -6, 32, 8);
-  ctx.strokeStyle = "#2d4a22";
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(18, -6);
-  ctx.lineTo(38, 8);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(0, -16, 12, Math.PI, 0);
-  ctx.stroke();
-  ctx.restore();
-  ctx.fillStyle = PALETTE.water;
-  for (let i = 0; i < 7; i += 1) {
-    ctx.beginPath();
-    ctx.arc(x + 34 + i * 5, y + 16 + i * 8, 4, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.fillStyle = PALETTE.ink;
-  ctx.font = "bold 11px sans-serif";
-  ctx.textAlign = "left";
-  ctx.fillText("Can " + world.canWater, x + 26, y - 18);
-}
-
-export function drawGradeScreen(ctx, world) {
-  ctx.fillStyle = "rgba(43,33,24,0.55)";
-  ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-  roundRect(ctx, 262, 120, 500, 380, 14, "#fffaf0", PALETTE.coin);
-  ctx.fillStyle = PALETTE.ink;
-  ctx.textAlign = "center";
-  ctx.font = "bold 30px sans-serif";
-  ctx.fillText("Season Grade: " + world.finalGrade, VIEW_W / 2, 180);
-  ctx.font = "16px sans-serif";
-  ctx.fillText("Coins " + world.coins + "c   Earned " + world.stats.earned + "c   Score " + gradeScore(world), VIEW_W / 2, 220);
-  ctx.fillText("Planted " + world.stats.planted + "   Harvested " + world.stats.harvested + "   Sold " + world.stats.sold, VIEW_W / 2, 250);
-  ctx.fillText("Orders done " + world.stats.ordersDone + "   Watered " + world.stats.watered + " times", VIEW_W / 2, 280);
-  ctx.font = "14px sans-serif";
-  ctx.fillStyle = PALETTE.muted;
-  ctx.fillText("Soil and water carried your choices across all four seasons.", VIEW_W / 2, 320);
-  ctx.fillText("Press R or click End Day area to play again.", VIEW_W / 2, 348);
-  ctx.fillStyle = PALETTE.coin;
-  ctx.font = "bold 64px sans-serif";
-  ctx.fillText(world.finalGrade, VIEW_W / 2, 430);
-}
-
-export function roundRect(ctx, x, y, w, h, radius, fill, stroke) {
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.lineTo(x + w - radius, y);
-  ctx.quadraticCurveTo(x + w, y, x + w, y + radius);
-  ctx.lineTo(x + w, y + h - radius);
-  ctx.quadraticCurveTo(x + w, y + h, x + w - radius, y + h);
-  ctx.lineTo(x + radius, y + h);
-  ctx.quadraticCurveTo(x, y + h, x, y + h - radius);
-  ctx.lineTo(x, y + radius);
-  ctx.quadraticCurveTo(x, y, x + radius, y);
-  ctx.closePath();
-  if (fill) {
-    ctx.fillStyle = fill;
-    ctx.fill();
-  }
-  if (stroke) {
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2;
-    ctx.stroke();
-  }
+  els.endDay.textContent = state.over ? 'Season over' : 'End day ▸';
+  els.endDay.disabled = state.over;
 }

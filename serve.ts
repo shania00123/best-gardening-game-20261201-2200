@@ -1,58 +1,31 @@
-// Sunpatch Seasons local server: serve game/ files for browser play-testing.
-import { createReadStream, statSync } from "node:fs";
-import { createServer } from "node:http";
-import { extname, join, normalize, resolve, sep } from "node:path";
-import { fileURLToPath } from "node:url";
+// serve.ts — serves game/ at http://localhost:8080 for local play-testing.
+// Node standard library only: `node serve.ts`.
 
-const rootDir = resolve(fileURLToPath(new URL("./game", import.meta.url)));
-const args = process.argv.slice(2);
-const portFlag = args.indexOf("--port");
-const requestedPort = portFlag === -1 ? 8080 : Number(args[portFlag + 1]);
-const port = Number.isInteger(requestedPort) && requestedPort > 0 && requestedPort < 65536 ? requestedPort : 8080;
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { extname, join, normalize } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const mimeByExt: Record<string, string> = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".jpeg": "image/jpeg",
-  ".svg": "image/svg+xml",
-  ".txt": "text/plain; charset=utf-8",
+const root = join(fileURLToPath(new URL('.', import.meta.url)), 'game');
+const types: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
 };
 
-createServer((request, response) => {
-  const url = new URL(request.url ?? "/", "http://localhost");
-  let pathname: string;
+createServer(async (req, res) => {
+  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  const rel = normalize(urlPath === '/' ? 'index.html' : urlPath.replace(/^\/+/, ''));
+  if (rel.startsWith('..')) { res.writeHead(403); res.end('forbidden'); return; }
   try {
-    pathname = decodeURIComponent(url.pathname);
+    const body = await readFile(join(root, rel));
+    res.writeHead(200, { 'content-type': types[extname(rel)] || 'application/octet-stream' });
+    res.end(body);
   } catch {
-    response.writeHead(400).end("bad request");
-    return;
+    res.writeHead(404); res.end('not found');
   }
-  if (pathname.endsWith("/")) pathname += "index.html";
-  const filePath = resolve(join(rootDir, normalize(pathname)));
-  if (filePath !== rootDir && !filePath.startsWith(rootDir + sep)) {
-    response.writeHead(403).end("forbidden");
-    return;
-  }
-  let size: number;
-  try {
-    const stats = statSync(filePath);
-    if (!stats.isFile()) throw new Error("not a file");
-    size = stats.size;
-  } catch {
-    response.writeHead(404).end("not found");
-    return;
-  }
-  response.writeHead(200, {
-    "content-type": mimeByExt[extname(filePath).toLowerCase()] ?? "application/octet-stream",
-    "content-length": size,
-    "cache-control": "no-store",
-  });
-  createReadStream(filePath).pipe(response);
-}).listen(port, "127.0.0.1", () => {
-  console.log("Sunpatch Seasons is on http://localhost:" + port);
-});
+}).listen(8080, () => console.log('Sunpatch Seasons at http://localhost:8080'));

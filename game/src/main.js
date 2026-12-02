@@ -1,33 +1,44 @@
-// Sunpatch Seasons: browser boot, frame loop and screenshot-state entry.
-import { VIEW_H, VIEW_W } from "./config.js";
-import { bindInput } from "./input.js";
-import { seedFromQuery, shotFromQuery } from "./random.js";
-import { drawGame } from "./render.js";
-import { applyShot } from "./shots.js";
-import { createWorld, tickWorld } from "./world.js";
+// main.js — boots Sunpatch Seasons: builds the starting garden (or a
+// deterministic screenshot state), wires the market order, and renders.
 
-export function bootGame() {
-  const canvas = document.getElementById("game");
-  const ctx = canvas.getContext("2d");
-  canvas.width = VIEW_W;
-  canvas.height = VIEW_H;
-  const seed = seedFromQuery(window.location.search);
-  const world = createWorld(seed);
-  const shot = shotFromQuery(window.location.search);
-  if (shot) applyShot(world, shot);
-  bindInput(canvas, world);
-  let lastTime = 0;
-  function frame(now) {
-    if (now - lastTime >= 33) {
-      tickWorld(world);
-      drawGame(ctx, world);
-      lastTime = now;
-    }
-    window.requestAnimationFrame(frame);
-  }
-  drawGame(ctx, world);
-  window.requestAnimationFrame(frame);
-  return world;
+import { newGarden } from './garden.js';
+import { orderForDay } from './market.js';
+import { renderAll } from './render.js';
+import { bindInput } from './input.js';
+import { shotState } from './shots.js';
+
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed') || 7);
+const shot = params.get('shot');
+
+const state = shotState(shot, seed) || newGarden(seed);
+if (shot) document.body.classList.add('shot-mode');
+
+const order = {
+  current: orderForDay(state.day, seed),
+  refresh() { this.current = orderForDay(state.day, seed); },
+};
+if (shot === 'market') order.current = { cropId: 'root', qty: 3, bonus: 18, filled: false };
+if (shot === 'cover') order.current = { cropId: 'bean', qty: 2, bonus: 14, filled: false };
+
+const els = {
+  beds: document.getElementById('beds'),
+  calendar: document.getElementById('calendar'),
+  seeds: document.getElementById('seeds'),
+  basket: document.getElementById('basket'),
+  order: document.getElementById('order'),
+  hud: document.getElementById('hud'),
+  message: document.getElementById('message'),
+  toolButtons: [...document.querySelectorAll('[data-tool]')],
+  refill: document.getElementById('refill'),
+  sell: document.getElementById('sell'),
+  endDay: document.getElementById('end-day'),
+};
+
+function rerender() {
+  renderAll(state, order.current, els);
 }
 
-bootGame();
+bindInput(state, order, els, rerender);
+rerender();
+document.body.dataset.ready = '1';

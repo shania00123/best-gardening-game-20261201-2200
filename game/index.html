@@ -2,20 +2,51 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sunpatch Seasons</title>
-<style>
-  body { margin: 0; background: #2b2118; display: grid; place-items: center; min-height: 100vh; font-family: sans-serif; }
-  #wrap { padding: 12px; }
-  #game { display: block; width: 1024px; height: 640px; max-width: 96vw; height: auto; background: #fffaf0; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.35); cursor: pointer; }
-  #hint { color: #fffaf0; text-align: center; margin-top: 10px; font-size: 14px; }
-</style>
+<title>Sunpatch Seasons — a gardening game</title>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="wrap">
-<canvas id="game" width="1024" height="640"></canvas>
-<div id="hint">Click beds to plant, water and harvest. Keys 1-6 seeds, W can, Space ends the day.</div>
-</div>
-<script type="module" src="./src/main.js"></script>
+<header id="topbar">
+  <div id="title">Sunpatch Seasons</div>
+  <div id="hud"></div>
+</header>
+<main id="layout">
+  <section id="garden-wrap">
+    <div id="beds"></div>
+    <div id="message" role="status"></div>
+    <div id="bottom-strip">
+      <div id="order"></div>
+      <div id="day-actions">
+        <button id="end-day" class="big-btn end">End day ▸</button>
+        <div class="help">Click a bed to use the tool. Keys 1–6 seeds · P/W/H tools · R refill · S sell · E end day · arrows move · Enter acts. ★ = favored season, double price.</div>
+      </div>
+    </div>
+  </section>
+  <aside id="panel">
+    <div class="panel-card">
+      <h2>Season calendar</h2>
+      <div id="calendar"></div>
+    </div>
+    <div class="panel-card">
+      <h2>Tools</h2>
+      <div id="tools">
+        <button data-tool="plant" class="tool-btn">Plant (P)</button>
+        <button data-tool="water" class="tool-btn">Water (W)</button>
+        <button data-tool="harvest" class="tool-btn">Harvest (H)</button>
+        <button id="refill" class="tool-btn well">Well: refill can (R)</button>
+      </div>
+    </div>
+    <div class="panel-card">
+      <h2>Seed tray</h2>
+      <div id="seeds"></div>
+    </div>
+    <div class="panel-card">
+      <h2>Harvest basket</h2>
+      <div id="basket"></div>
+      <button id="sell" class="big-btn sell">Sell basket (S)</button>
+    </div>
+  </aside>
+</main>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

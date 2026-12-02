@@ -1,111 +1,67 @@
-// Sunpatch Seasons: mouse and keyboard handling for beds, panels and buttons.
-import { CROPS, LAYOUT, basketRowRect, bedRect, buyButtonRect, endDayButtonRect, pointInRect, refillButtonRect, seedRowRect, sellAllButtonRect } from "./config.js";
-import { buySeed, endDay, refillCan, resetWorld, selectCan, selectSeed, sellAll, sellOne, useBed } from "./world.js";
+// input.js — mouse and keyboard: clicking beds and panel buttons, and the
+// keyboard shortcuts (1–6 pick a seed, P/W/H tools, arrows move, Enter acts,
+// R refills the can, E ends the day, S sells the basket).
 
-export function canvasPoint(canvas, event) {
-  const bounds = canvas.getBoundingClientRect();
-  const scaleX = canvas.width / bounds.width;
-  const scaleY = canvas.height / bounds.height;
-  return {
-    x: (event.clientX - bounds.left) * scaleX,
-    y: (event.clientY - bounds.top) * scaleY,
-  };
+import { CROPS } from './crops.js';
+import { plantSeed, waterBed, harvestBed, refillCan, endDay, buySeed } from './garden.js';
+import { sellBasketWithOrder } from './market.js';
+
+export function applyToolToBed(state, bedIndex) {
+  state.focusBed = bedIndex;
+  if (state.tool === 'plant') return plantSeed(state, bedIndex);
+  if (state.tool === 'water') return waterBed(state, bedIndex);
+  return harvestBed(state, bedIndex);
 }
 
-export function bedIndexAt(world, x, y) {
-  for (let i = 0; i < world.beds.length; i += 1) {
-    if (pointInRect(x, y, bedRect(i))) return i;
-  }
-  return -1;
-}
+export function bindInput(state, order, els, rerender) {
+  const act = (fn) => { fn(); rerender(); };
 
-export function handleClick(world, x, y) {
-  world.mouseX = x;
-  world.mouseY = y;
-  if (world.over) {
-    if (pointInRect(x, y, endDayButtonRect())) {
-      resetWorld(world, world.seed);
-      world.message = "New season. Plant for Spring prices first.";
-    }
-    return;
-  }
-  if (pointInRect(x, y, endDayButtonRect())) {
-    endDay(world);
-    return;
-  }
-  if (pointInRect(x, y, sellAllButtonRect())) {
-    sellAll(world);
-    return;
-  }
-  if (pointInRect(x, y, refillButtonRect()) || pointInRect(x, y, LAYOUT.well)) {
-    refillCan(world);
-    return;
-  }
-  if (pointInRect(x, y, buyButtonRect())) {
-    buySeed(world);
-    return;
-  }
-  for (let i = 0; i < CROPS.length; i += 1) {
-    if (pointInRect(x, y, seedRowRect(i))) {
-      selectSeed(world, CROPS[i].id);
-      return;
-    }
-  }
-  for (let i = 0; i < CROPS.length; i += 1) {
-    if (pointInRect(x, y, basketRowRect(i))) {
-      sellOne(world, CROPS[i].id);
-      return;
-    }
-  }
-  const bedIndex = bedIndexAt(world, x, y);
-  if (bedIndex >= 0) {
-    world.hoverBed = bedIndex;
-    useBed(world, bedIndex);
-  }
-}
-
-export function handleMove(world, x, y) {
-  world.mouseX = x;
-  world.mouseY = y;
-  world.hoverBed = bedIndexAt(world, x, y);
-}
-
-export function handleKey(world, key) {
-  const lowered = String(key || "").toLowerCase();
-  if (world.over) {
-    if (lowered === "r" || lowered === " ") {
-      resetWorld(world, world.seed);
-      world.message = "New season. Plant for Spring prices first.";
-    }
-    return;
-  }
-  if (lowered >= "1" && lowered <= "6") {
-    const index = Number(lowered) - 1;
-    selectSeed(world, CROPS[index].id);
-    return;
-  }
-  if (lowered === "w") selectCan(world);
-  if (lowered === " " || lowered === "enter" || lowered === "e") endDay(world);
-  if (lowered === "r") refillCan(world);
-  if (lowered === "s") sellAll(world);
-  if (lowered === "b") buySeed(world);
-}
-
-export function bindInput(canvas, world) {
-  canvas.addEventListener("mousemove", (event) => {
-    const point = canvasPoint(canvas, event);
-    handleMove(world, point.x, point.y);
+  els.beds.addEventListener('click', (ev) => {
+    const bedEl = ev.target.closest('[data-bed]');
+    if (bedEl) act(() => applyToolToBed(state, Number(bedEl.dataset.bed)));
   });
-  canvas.addEventListener("click", (event) => {
-    const point = canvasPoint(canvas, event);
-    handleClick(world, point.x, point.y);
+
+  els.seeds.addEventListener('click', (ev) => {
+    const buy = ev.target.closest('[data-buy]');
+    if (buy) return act(() => buySeed(state, buy.dataset.buy));
+    const row = ev.target.closest('[data-seed]');
+    if (row) act(() => { state.selectedSeed = row.dataset.seed; state.tool = 'plant'; });
   });
-  window.addEventListener("keydown", (event) => {
-    if (event.key === " ") event.preventDefault();
-    handleKey(world, event.key);
+
+  for (const btn of els.toolButtons) {
+    btn.addEventListener('click', () => act(() => { state.tool = btn.dataset.tool; }));
+  }
+  els.refill.addEventListener('click', () => act(() => refillCan(state)));
+  els.sell.addEventListener('click', () => act(() => sellBasketWithOrder(state, order.current)));
+  els.endDay.addEventListener('click', () => act(() => { endDay(state); order.refresh(); }));
+
+  document.addEventListener('keydown', (ev) => {
+    const key = ev.key.toLowerCase();
+    if (key >= '1' && key <= '6') {
+      act(() => { state.selectedSeed = CROPS[Number(key) - 1].id; state.tool = 'plant'; });
+    } else if (key === 'p') act(() => { state.tool = 'plant'; });
+    else if (key === 'w') act(() => { state.tool = 'water'; });
+    else if (key === 'h') act(() => { state.tool = 'harvest'; });
+    else if (key === 'r') act(() => refillCan(state));
+    else if (key === 's') act(() => sellBasketWithOrder(state, order.current));
+    else if (key === 'e') act(() => { endDay(state); order.refresh(); });
+    else if (key === 'enter' || key === ' ') {
+      ev.preventDefault();
+      act(() => applyToolToBed(state, state.focusBed));
+    } else if (key.startsWith('arrow')) {
+      ev.preventDefault();
+      act(() => moveFocus(state, key));
+    }
   });
-  canvas.addEventListener("contextmenu", (event) => {
-    event.preventDefault();
-    selectCan(world);
-  });
+}
+
+function moveFocus(state, key) {
+  const col = state.focusBed % 4;
+  const row = Math.floor(state.focusBed / 4);
+  let next = state.focusBed;
+  if (key === 'arrowleft') next = row * 4 + Math.max(0, col - 1);
+  if (key === 'arrowright') next = row * 4 + Math.min(3, col + 1);
+  if (key === 'arrowup') next = Math.max(0, row - 1) * 4 + col;
+  if (key === 'arrowdown') next = Math.min(2, row + 1) * 4 + col;
+  state.focusBed = next;
 }
